@@ -1,6 +1,8 @@
 var fs 			         = require("fs");
 var _  				       = require("underscore");
 var EmailReplyParser = require("../lib/emailreplyparser");
+var { buildDigestEmail } = require("./helpers/digestEmailBuilder");
+var { buildLongEmailThread } = require("./helpers/emailThreadBuilder");
 
 const COMMON_FIRST_FRAGMENT = 'Fusce bibendum, quam hendrerit sagittis tempor, dui turpis tempus erat, pharetra sodales ante sem sit amet metus.\n\
 Nulla malesuada, orci non vulputate lobortis, massa felis pharetra ex, convallis consectetur ex libero eget ante.\n\
@@ -33,7 +35,7 @@ exports.test_reads_top_post = function(test){
 	let fragments = email.getFragments();
 
 	test.equal("Hi folks\n\nWhat is the best way to clear a Riak bucket of all key, values after\nrunning a test?\nI am currently using the Java HTTP API.\n\n-Abhishek Kona\n\n", reply.fragments[0].toString());
-	
+
 	test.done();
 };
 
@@ -528,6 +530,49 @@ exports.test_email_original_message_french_dash = function(test) {
 
 	test.equal(COMMON_FIRST_FRAGMENT, fragments[0].toString().trim());
 	test.equal(2, fragments.length);
+
+	test.done();
+}
+
+exports.test_long_digit_string_no_backtracking = function(test) {
+	let longDigitString = '12345'.repeat(20000);
+
+	const startTime = Date.now();
+	const parser = new EmailReplyParser();
+	const email = parser.read(longDigitString);
+	const elapsed = Date.now() - startTime;
+
+	test.ok(elapsed < 1000, `Parsing took ${elapsed}ms, expected < 1000ms`);
+	test.equal(1, email.fragments.length);
+
+	test.done();
+}
+
+
+exports.test_long_thread = function(test) {
+	const longEmailThread = buildLongEmailThread({ depth: 1000 });
+
+	const startTime = Date.now();
+	const parser = new EmailReplyParser();
+	const email = parser.read(longEmailThread);
+	const elapsed = Date.now() - startTime;
+
+	test.ok(elapsed < 1000, `Parsing took ${elapsed}ms, expected < 1000ms`);
+	test.equal(1, email.fragments.length);
+
+	test.done();
+}
+
+exports.test_superlongmessage = function(test) {
+	const emailContent = buildDigestEmail();
+
+	const startTime = Date.now();
+	const parser = new EmailReplyParser();
+	const email = parser.read(emailContent);
+	const elapsed = Date.now() - startTime;
+
+	test.ok(elapsed < 1000, `Parsing took ${elapsed}ms, expected < 1000ms`);
+	test.ok(email.fragments.length >= 1, "Should have at least one fragment");
 
 	test.done();
 }
